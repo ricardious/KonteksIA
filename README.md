@@ -20,10 +20,19 @@ Incluye dos formas de uso:
 
 ## Instalación
 
-1. Clona el repositorio:
+1. Clona el repositorio.
+
+Por SSH:
 
 ```bash
 git clone git@github.com:ricardious/KonteksIA.git
+cd KonteksIA
+```
+
+Por HTTPS:
+
+```bash
+git clone https://github.com/ricardious/KonteksIA.git
 cd KonteksIA
 ```
 
