@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="hero">
+  <div class="hero-badge">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+    PDF Context Workbench
+  </div>
+  <h1>Extrae contexto inteligente<br>de tus documentos PDF</h1>
+  <p class="sub">Markdown, tablas, imágenes y chunks optimizados para LLM — en un solo clic.</p>
+</header>
+
+<section class="card upload-card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Procesamiento
+    </h2>
+    <p class="card-description">Sube un archivo PDF y configura las opciones de extracción.</p>
+  </div>
+  <div class="card-content">
+    <form method="post" action="{{ url_for('web.extract') }}" enctype="multipart/form-data" id="upload-form">
+      <div class="file-drop" id="file-drop">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="file-icon"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+        <p class="file-drop-text">Arrastra tu PDF aquí o <span class="file-browse">selecciona un archivo</span></p>
+        <p class="file-drop-hint">Archivos PDF hasta 50 MB</p>
+        <input type="file" name="pdf" accept="application/pdf" required id="file-input">
+        <p class="file-name" id="file-name"></p>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="mode">Modo</label>
+          <select name="mode" id="mode">
+            <option value="quick" {% if options.mode == 'quick' %}selected{% endif %}>Quick</option>
+            <option value="fidelity" {% if options.mode == 'fidelity' %}selected{% endif %}>Fidelity</option>
+            <option value="ocr" {% if options.mode == 'ocr' %}selected{% endif %}>OCR</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="dpi">DPI</label>
+          <input type="number" name="dpi" id="dpi" min="72" max="300" value="{{ options.dpi }}">
+        </div>
+
+        <div class="form-group">
+          <label for="margins">Márgenes</label>
+          <input type="number" name="margins" id="margins" min="0" max="200" step="1" value="{{ options.margins }}">
+        </div>
+
+        <div class="form-group">
+          <label for="image_size_limit">Límite imagen</label>
+          <input type="number" name="image_size_limit" id="image_size_limit" min="0" max="0.95" step="0.01" value="{{ options.image_size_limit }}">
+        </div>
+
+        <div class="form-group">
+          <label for="table_strategy">Estrategia tablas</label>
+          <select name="table_strategy" id="table_strategy">
+            <option value="lines_strict" {% if options.table_strategy == 'lines_strict' %}selected{% endif %}>lines_strict</option>
+            <option value="lines" {% if options.table_strategy == 'lines' %}selected{% endif %}>lines</option>
+            <option value="text" {% if options.table_strategy == 'text' %}selected{% endif %}>text</option>
+            <option value="explicit" {% if options.table_strategy == 'explicit' %}selected{% endif %}>explicit</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-checks">
+        <label class="check-label">
+          <input type="checkbox" name="extract_words" {% if options.extract_words %}checked{% endif %}>
+          <span class="check-box"></span>
+          extract_words
+        </label>
+        <label class="check-label">
+          <input type="checkbox" name="page_separators" {% if options.page_separators %}checked{% endif %}>
+          <span class="check-box"></span>
+          page_separators
+        </label>
+      </div>
+
+      <button type="submit" class="btn-primary btn-full">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+        Procesar PDF
+      </button>
+    </form>
+  </div>
+</section>
+
+{% if result %}
+<section class="results-section fade-in">
+  <div class="section-header">
+    <h2 class="section-title">Resultados</h2>
+    <div class="badge badge-success" title="Estado del cache">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg>
+      Cache: {{ 'hit' if result.cache_hit else 'miss' }}
+    </div>
+  </div>
+
+  <div class="stats">
+    <article class="stat-card">
+      <div class="stat-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+      </div>
+      <div class="stat-data">
+        <span class="stat-value">{{ result.page_chunks|length }}</span>
+        <span class="stat-label">Páginas</span>
+      </div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+      </div>
+      <div class="stat-data">
+        <span class="stat-value">{{ result.images|length }}</span>
+        <span class="stat-label">Imágenes</span>
+      </div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+      </div>
+      <div class="stat-data">
+        <span class="stat-value">{{ result.tables|length }}</span>
+        <span class="stat-label">Tablas</span>
+      </div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+      </div>
+      <div class="stat-data">
+        <span class="stat-value">{{ result.manifest['stats']['chunks'] }}</span>
+        <span class="stat-label">Chunks</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="actions">
+    <a class="btn-primary" href="{{ url_for('web.download_zip', result_id=result_id) }}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Descargar ZIP
+    </a>
+    <a class="btn-outline" href="{{ url_for('web.manifest', result_id=result_id) }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+      manifest.json
+    </a>
+    <a class="btn-outline" href="{{ url_for('web.chunks', result_id=result_id) }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+      retrieval_index.jsonl
+    </a>
+  </div>
+
+  {% if result.warnings %}
+  <div class="card warning-card">
+    <div class="card-header">
+      <h3 class="card-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Advertencias
+      </h3>
+    </div>
+    <div class="card-content">
+      <ul class="warning-list">
+        {% for warning in result.warnings %}
+          <li>{{ warning }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="tabs">
+    <button class="tab active" data-tab="markdown">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+      Markdown
+    </button>
+    <button class="tab" data-tab="images">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+      Imágenes <span class="badge-count">{{ result.images|length }}</span>
+    </button>
+    <button class="tab" data-tab="tables">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+      Tablas <span class="badge-count">{{ result.tables|length }}</span>
+    </button>
+    <button class="tab" data-tab="manifest">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      Manifest
+    </button>
+  </div>
+
+  <div class="tab-panels">
+    <div class="tab-panel active" id="panel-markdown">
+      <div class="card">
+        <div class="card-content scroll-panel">
+          {% for page in rendered_pages %}
+            <div class="page-block">
+              <div class="page-badge">Página {{ page.page_number }}</div>
+              <div class="md-body">{{ page.html|safe }}</div>
+            </div>
+            {% if not loop.last %}<div class="page-divider"></div>{% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="panel-images">
+      <div class="card">
+        <div class="card-content">
+          {% if result.images %}
+          <div class="image-grid">
+            {% for image in result.images %}
+              <figure class="image-card">
+                <img src="{{ url_for('web.image', result_id=result_id, filename=image.filename) }}" alt="{{ image.filename }}" loading="lazy">
+                <figcaption>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                  {{ image.filename }}
+                </figcaption>
+              </figure>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="empty-state">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            <p>No se encontraron imágenes en este PDF.</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="panel-tables">
+      <div class="card">
+        <div class="card-content">
+          {% if result.tables %}
+          <div class="table-list">
+            {% for table in result.tables %}
+              <div class="table-item">
+                <div class="table-info">
+                  <span class="table-name">{{ table.name }}</span>
+                  <div class="table-meta">
+                    <span class="badge badge-neutral">Pág. {{ table.page_number }}</span>
+                    <span class="badge badge-neutral">{{ table.rows }} × {{ table.cols }}</span>
+                  </div>
+                </div>
+                <div class="table-actions">
+                  <a class="btn-sm" href="{{ url_for('web.table_csv', result_id=result_id, table_name=table.name) }}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    CSV
+                  </a>
+                  {% if table.xlsx_data %}
+                  <a class="btn-sm" href="{{ url_for('web.table_xlsx', result_id=result_id, table_name=table.name) }}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    XLSX
+                  </a>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="empty-state">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+            <p>No se encontraron tablas en este PDF.</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="panel-manifest">
+      <div class="card">
+        <div class="card-content scroll-panel">
+          <pre class="code-block"><code>{{ manifest_json }}</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endif %}
+<script>
+  // Tab switching
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  // File drag & drop
+  const drop = document.getElementById('file-drop');
+  const input = document.getElementById('file-input');
+  const fname = document.getElementById('file-name');
+  if (drop && input) {
+    drop.addEventListener('click', () => input.click());
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); drop.classList.remove('dragover');
+      if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; showName(e.dataTransfer.files[0]); }
+    });
+    input.addEventListener('change', () => { if (input.files[0]) showName(input.files[0]); });
+    function showName(f) { fname.textContent = f.name + ' (' + (f.size / 1024 / 1024).toFixed(2) + ' MB)'; }
+  }
+</script>
+{% endblock %}
