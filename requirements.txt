@@ -1,0 +1,8 @@
+# Instalación rápida:
+# uv pip install flask markdown pymupdf4llm pandas openpyxl
+
+flask
+markdown
+pymupdf4llm
+pandas
+openpyxl
