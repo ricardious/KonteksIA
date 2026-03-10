@@ -36,7 +36,9 @@ git clone https://github.com/ricardious/KonteksIA.git
 cd KonteksIA
 ```
 
-2. Crea y activa un entorno virtual:
+2. Crea y activa un entorno virtual.
+
+En Linux o macOS:
 
 ```bash
 python -m venv .venv
